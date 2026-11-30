@@ -283,7 +283,7 @@ fun BackupScreen(vm: RosterViewModel, onBack: () -> Unit) {
                 )
             },
             confirmButton = {
-                TextButton(
+                Button(
                     enabled = importPassword.isNotEmpty() && !busy,
                     onClick = { importUri?.let { read(it, importPassword) } },
                 ) { Text("読み込む") }

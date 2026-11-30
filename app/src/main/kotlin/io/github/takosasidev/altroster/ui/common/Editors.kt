@@ -1,8 +1,7 @@
-@file:OptIn(ExperimentalLayoutApi::class)
+@file:OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 
 package io.github.takosasidev.altroster.ui.common
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -18,16 +17,27 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.SuggestionChip
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -41,6 +51,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -74,7 +85,10 @@ fun resetLabel(task: DailyTask): String {
     }
 }
 
-/** 編集のダイアログの共通の枠。中身が長いときは縦に動かせる。 */
+/**
+ * 編集のダイアログの共通の枠。中身が長いときは縦に動かせる。
+ * 「保存」は塗りのボタン、「やめる」は文字だけ、「削除する」は区切り線の下に危険の色で置く(強弱を全部のダイアログでそろえる)。
+ */
 @Composable
 private fun EditDialog(
     title: String,
@@ -88,19 +102,41 @@ private fun EditDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 content()
                 if (onDelete != null) {
-                    TextButton(onClick = onDelete) {
-                        Icon(Icons.Filled.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.error)
-                        Text("削除する", color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(start = 4.dp))
+                    HorizontalDivider(Modifier.padding(top = 4.dp))
+                    TextButton(
+                        onClick = onDelete,
+                        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                    ) {
+                        Icon(Icons.Outlined.Delete, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Text("削除する", modifier = Modifier.padding(start = 8.dp))
                     }
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onSave, enabled = canSave) { Text("保存") } },
+        confirmButton = { Button(onClick = onSave, enabled = canSave) { Text("保存") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("やめる") } },
     )
+}
+
+/** 見出しつきの欄のまとまり。見出しと中身は近く、まとまりどうしは離す。 */
+@Composable
+private fun Field(label: String, content: @Composable ColumnScope.() -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        content()
+    }
+}
+
+/** 押すと日付や時刻を選ぶ画面が開くボタン。 */
+@Composable
+private fun PickButton(icon: ImageVector, text: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    OutlinedButton(onClick = onClick, modifier = modifier) {
+        Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))
+        Text(text, modifier = Modifier.padding(start = 8.dp))
+    }
 }
 
 @Composable
@@ -140,33 +176,33 @@ fun TitleEditDialog(initial: GameTitle?, knownTags: List<String>, onSave: (GameT
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
         )
-        Text("色", style = MaterialTheme.typography.labelLarge)
-        ColorPicker(selectedArgb = colorArgb, onSelect = { colorArgb = it })
+        Field("色") { ColorPicker(selectedArgb = colorArgb, onSelect = { colorArgb = it }) }
 
-        Text("アイコン", style = MaterialTheme.typography.labelLarge)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            // 先頭は「頭文字」(アイコン無し)
-            (listOf<String?>(null) + TitleIcons.keys).forEach { key ->
-                val selected = key == iconKey
-                Box(
-                    Modifier
-                        .size(48.dp)
-                        .selectable(selected = selected, role = Role.RadioButton, onClick = { iconKey = key })
-                        .semantics { contentDescription = key?.let { TitleIconLabels[it] ?: it } ?: "頭文字" },
-                    contentAlignment = Alignment.Center,
-                ) {
+        Field("アイコン") {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                // 先頭は「頭文字」(アイコン無し)
+                (listOf<String?>(null) + TitleIcons.keys).forEach { key ->
+                    val selected = key == iconKey
                     Box(
                         Modifier
-                            .size(42.dp)
-                            .clip(CircleShape)
-                            .border(
-                                width = if (selected) 3.dp else 0.dp,
-                                color = if (selected) MaterialTheme.colorScheme.primary else Color.Transparent,
-                                shape = CircleShape,
-                            ),
+                            .size(48.dp)
+                            .selectable(selected = selected, role = Role.RadioButton, onClick = { iconKey = key })
+                            .semantics { contentDescription = key?.let { TitleIconLabels[it] ?: it } ?: "頭文字" },
                         contentAlignment = Alignment.Center,
                     ) {
-                        TitleAvatar(name.ifBlank { "A" }, key, colorArgb, size = 34.dp)
+                        Box(
+                            Modifier
+                                .size(42.dp)
+                                .clip(CircleShape)
+                                .border(
+                                    width = if (selected) 3.dp else 0.dp,
+                                    color = if (selected) MaterialTheme.colorScheme.primary else Color.Transparent,
+                                    shape = CircleShape,
+                                ),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            TitleAvatar(name.ifBlank { "A" }, key, colorArgb, size = 34.dp)
+                        }
                     }
                 }
             }
@@ -303,11 +339,15 @@ fun StaminaEditDialog(
         if (maxInt != null && intervalInt != null && valueInt != null && valid) {
             val at = now()
             val preview = StaminaResource(0, accountId, name, maxInt, intervalInt, valueInt, at)
-            Text(
-                "この値で保存すると: " + staminaStatus(preview, at, ZoneId.systemDefault()),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            // 計算の結果は入力欄と見分けが付くよう、淡い地の上に出す
+            Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.secondaryContainer) {
+                Text(
+                    "この値で保存すると: " + staminaStatus(preview, at, ZoneId.systemDefault()),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+                )
+            }
         }
         SwitchRow("満タンになったら通知する", notifyOnFull) { notifyOnFull = it }
         NumberField(percent, { percent = it.take(2) }, "この割合に届いたら通知する(任意)", error = percentError, suffix = "%")
@@ -329,8 +369,8 @@ fun StaminaQuickDialog(resource: StaminaResource, now: () -> Instant, onSave: (S
     ) {
         NumberField(value, { value = it }, "今の値(最大 ${resource.maxValue})", error = error)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = { value = "0" }) { Text("0 にする") }
-            OutlinedButton(onClick = { value = resource.maxValue.toString() }) { Text("満タンにする") }
+            OutlinedButton(onClick = { value = "0" }, modifier = Modifier.weight(1f)) { Text("0 にする") }
+            OutlinedButton(onClick = { value = resource.maxValue.toString() }, modifier = Modifier.weight(1f)) { Text("満タンにする") }
         }
     }
 }
@@ -369,21 +409,30 @@ fun TaskEditDialog(
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
         )
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(selected = type == ResetType.DAILY, onClick = { type = ResetType.DAILY }, label = { Text("毎日") })
-            FilterChip(selected = type == ResetType.WEEKLY, onClick = { type = ResetType.WEEKLY }, label = { Text("毎週") })
+        // どちらか 1 つを選ぶので、つながったボタンにする(選んだ側にチェックが付く)
+        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+            listOf(ResetType.DAILY to "毎日", ResetType.WEEKLY to "毎週").forEachIndexed { index, (option, text) ->
+                SegmentedButton(
+                    selected = type == option,
+                    onClick = { type = option },
+                    shape = SegmentedButtonDefaults.itemShape(index, 2),
+                ) { Text(text) }
+            }
         }
         if (type == ResetType.WEEKLY) {
-            Text("リセットの曜日", style = MaterialTheme.typography.labelLarge)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                DayOfWeek.entries.forEach { d ->
-                    FilterChip(selected = day == d, onClick = { day = d }, label = { Text(WEEKDAY_LABELS[d.value - 1]) })
+            Field("リセットの曜日") {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    DayOfWeek.entries.forEach { d ->
+                        FilterChip(selected = day == d, onClick = { day = d }, label = { Text(WEEKDAY_LABELS[d.value - 1]) })
+                    }
                 }
             }
         }
-        OutlinedButton(onClick = { pickingTime = true }) {
-            Text("リセットの時刻: ${AppSettings.formatTime(time.hour, time.minute)}")
-        }
+        PickButton(
+            Icons.Outlined.Schedule,
+            "リセットの時刻: ${AppSettings.formatTime(time.hour, time.minute)}",
+            Modifier.fillMaxWidth(),
+        ) { pickingTime = true }
         Text(
             "この端末の時刻で数えます。この時刻を過ぎると、チェックが自動で外れます。",
             style = MaterialTheme.typography.bodySmall,
@@ -435,17 +484,22 @@ fun EventEditDialog(
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
         )
-        Text("終了の日時", style = MaterialTheme.typography.labelLarge)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = { pickingDate = true }) { Text("${date.year}/${date.monthValue}/${date.dayOfMonth}") }
-            OutlinedButton(onClick = { pickingTime = true }) { Text(AppSettings.formatTime(time.hour, time.minute)) }
+        Field("終了の日時") {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                PickButton(Icons.Outlined.CalendarMonth, "${date.year}/${date.monthValue}/${date.dayOfMonth}", Modifier.weight(1f)) {
+                    pickingDate = true
+                }
+                PickButton(Icons.Outlined.Schedule, AppSettings.formatTime(time.hour, time.minute), Modifier.weight(1f)) {
+                    pickingTime = true
+                }
+            }
+            val left = java.time.Duration.between(now(), endAt)
+            Text(
+                if (left.isNegative) "この日時はもう過ぎています" else "あと ${Format.duration(left)}",
+                style = MaterialTheme.typography.bodySmall,
+                color = if (left.isNegative) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
-        val left = java.time.Duration.between(now(), endAt)
-        Text(
-            if (left.isNegative) "この日時はもう過ぎています" else "あと ${Format.duration(left)}",
-            style = MaterialTheme.typography.bodySmall,
-            color = if (left.isNegative) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-        )
         NumberField(hours, { hours = it.take(3) }, "終了の何時間前に通知するか", suffix = "時間前")
         if (initial != null) {
             SwitchRow("対応済みにする(通知とホームから外す)", completed) { completed = it }

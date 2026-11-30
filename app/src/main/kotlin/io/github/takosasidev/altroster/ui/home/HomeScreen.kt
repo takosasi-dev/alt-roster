@@ -184,9 +184,10 @@ fun HomeScreen(vm: RosterViewModel, onOpenTitle: (Long) -> Unit) {
             }
         },
         floatingActionButton = {
+            // text は M3 が読み上げの情報から外すので、名前はアイコンの説明で渡す(課金の画面と同じ)
             ExtendedFloatingActionButton(
                 onClick = { addingTitle = true },
-                icon = { Icon(Icons.Filled.Add, contentDescription = null) },
+                icon = { Icon(Icons.Filled.Add, contentDescription = "タイトルを追加") },
                 text = { Text("タイトル") },
             )
         },
@@ -478,13 +479,15 @@ private fun TitleCard(
     var expanded by rememberSaveable(title.id) { mutableStateOf(false) }
     var menu by remember { mutableStateOf(false) }
     val accent = Color(title.colorArgb)
-    val accounts = roster.accountsOf(title.id)
-    val accountIds = accounts.map { it.id }.toSet()
-    val staminas = roster.staminas.filter { it.gameAccountId in accountIds }
-    val tasks = roster.activeTasks.filter { it.gameAccountId in accountIds }
-    val events = roster.events
-        .filter { it.gameTitleId == title.id && !it.isCompleted && it.endAt.isAfter(now) }
-        .sortedBy { it.endAt }
+    // 記録が変わったときだけ絞り直す(now は 15 秒ごとに変わるので、now に関わる物だけを毎回計算する)
+    val accounts = remember(roster, title.id) { roster.accountsOf(title.id) }
+    val staminas = remember(roster, accounts) { accounts.map { it.id }.toSet().let { ids -> roster.staminas.filter { it.gameAccountId in ids } } }
+    val tasks = remember(roster, accounts) { accounts.map { it.id }.toSet().let { ids -> roster.activeTasks.filter { it.gameAccountId in ids } } }
+    val events = remember(roster, title.id, now) {
+        roster.events
+            .filter { it.gameTitleId == title.id && !it.isCompleted && it.endAt.isAfter(now) }
+            .sortedBy { it.endAt }
+    }
     val unchecked = tasks.count { it.id !in checked }
     // 複数のスタミナがあるときに先に見せるのは、いちばん早く満タンになる物
     val primary: StaminaResource? = staminas.minByOrNull { Stamina.fullAt(it) ?: Instant.MAX }

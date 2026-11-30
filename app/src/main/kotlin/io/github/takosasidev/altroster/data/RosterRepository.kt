@@ -17,9 +17,11 @@ import io.github.takosasidev.altroster.data.db.toEntity
 import io.github.takosasidev.altroster.data.db.toModel
 import io.github.takosasidev.altroster.notify.AlarmScheduler
 import io.github.takosasidev.altroster.widget.RosterWidget
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOn
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneId
@@ -67,6 +69,8 @@ class RosterRepository(context: Context, val clock: Clock = Clock.systemUTC()) {
             gachaLogs = gachaLogs.map { it.toModel() },
         )
     }
+        // 行から Roster への詰め替え(チェックの記録は日ごとに増える)を、画面のスレッドでしない
+        .flowOn(Dispatchers.Default)
 
     suspend fun rosterOnce(): Roster = roster.first()
 

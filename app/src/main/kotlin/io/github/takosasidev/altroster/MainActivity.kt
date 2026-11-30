@@ -145,8 +145,9 @@ private enum class TopLevel(val route: String, val label: String, val icon: Imag
     SETTINGS(Routes.SETTINGS, "設定", Icons.Filled.Settings),
 }
 
+/** 下のナビと画面の行き先。撮影のテストからも呼ぶので internal。 */
 @Composable
-private fun AppShell(vm: RosterViewModel, navController: NavHostController) {
+internal fun AppShell(vm: RosterViewModel, navController: NavHostController) {
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
     val onTopLevel = TopLevel.entries.any { it.route == currentRoute }

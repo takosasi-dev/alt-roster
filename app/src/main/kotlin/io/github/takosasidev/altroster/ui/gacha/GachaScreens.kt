@@ -89,15 +89,18 @@ fun GachaListScreen(vm: RosterViewModel, onEdit: (Long) -> Unit) {
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = { LargeFlexibleTopAppBar(title = { Text("課金の記録") }, scrollBehavior = scrollBehavior) },
         floatingActionButton = {
+            // M3 の ExtendedFloatingActionButton は text を読み上げの情報から外す(clearAndSetSemantics)。
+            // 名前はアイコンの説明で渡す(null だと、ボタンに名前が無くなる)
             ExtendedFloatingActionButton(
                 onClick = { onEdit(NEW_GACHA_ID) },
-                icon = { Icon(Icons.Filled.Add, contentDescription = null) },
+                icon = { Icon(Icons.Filled.Add, contentDescription = "記録する") },
                 text = { Text("記録する") },
             )
         },
     ) { padding ->
         if (roster == null) return@Scaffold
-        val thisMonth = Spending.monthTotal(roster, YearMonth.from(vm.now().atZone(vm.zone())))
+        val nowMonth = YearMonth.from(vm.now().atZone(vm.zone()))
+        val thisMonth = remember(roster, nowMonth) { Spending.monthTotal(roster, nowMonth) }
         // 一覧は新しい順なので、月ごとに分けても順番は崩れない
         val byMonth = remember(roster.gachaLogs) { roster.gachaLogs.groupBy { YearMonth.from(it.date) } }
         LazyColumn(

@@ -138,8 +138,12 @@ fun TitleDetailScreen(vm: RosterViewModel, titleId: Long, onBack: () -> Unit) {
         }
         val accent = Color(title.colorArgb)
         val checked = remember(roster, now, zone) { TaskReset.checkedTaskIds(roster, now, zone) }
-        val accounts = roster.accountsOf(title.id, includeArchived = true)
-        val events = roster.events.filter { it.gameTitleId == title.id }.sortedBy { it.endAt }
+        // 並べ替えは記録が変わったときだけ(15 秒ごとの時刻の更新ではやり直さない)
+        val accounts = remember(roster, title.id) { roster.accountsOf(title.id, includeArchived = true) }
+        val events = remember(roster, title.id) { roster.events.filter { it.gameTitleId == title.id }.sortedBy { it.endAt } }
+        val tasksByAccount = remember(roster) {
+            roster.tasks.sortedWith(compareBy({ it.sortOrder }, { it.id })).groupBy { it.gameAccountId }
+        }
 
         Column(
             Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 12.dp),
@@ -164,7 +168,7 @@ fun TitleDetailScreen(vm: RosterViewModel, titleId: Long, onBack: () -> Unit) {
                     shape = groupShape(index, accounts.size),
                     account = account,
                     staminas = roster.staminas.filter { it.gameAccountId == account.id },
-                    tasks = roster.tasks.filter { it.gameAccountId == account.id }.sortedWith(compareBy({ it.sortOrder }, { it.id })),
+                    tasks = tasksByAccount[account.id].orEmpty(),
                     checked = checked,
                     accent = accent,
                     now = now,

@@ -97,7 +97,7 @@ private fun WidgetBody(data: WidgetData?) {
                 .appWidgetBackground()
                 .background(GlanceTheme.colors.widgetBackground)
                 .cornerRadius(16.dp)
-                .padding(horizontal = 12.dp, vertical = 10.dp)
+                .padding(horizontal = 16.dp, vertical = 12.dp)
                 .clickable(actionStartActivity<MainActivity>()),
         ) {
             when {
@@ -107,7 +107,7 @@ private fun WidgetBody(data: WidgetData?) {
                 else -> {
                     data.lines.forEach { StaminaRow(it) }
                     if (data.more > 0) Note("ほか ${data.more} 件")
-                    data.deadline?.let { Note(it) }
+                    data.deadline?.let { Deadline(it) }
                 }
             }
         }
@@ -120,13 +120,13 @@ private fun StaminaRow(line: StaminaLine) {
         modifier = GlanceModifier.fillMaxWidth().padding(vertical = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        // タイトルの色の目印
-        Box(modifier = GlanceModifier.width(4.dp).height(14.dp).background(Color(line.colorArgb))) {}
+        // タイトルの色の目印(アプリの丸い目印にそろえて丸にする。角の丸めは Android 12 以上だけで効く)
+        Box(modifier = GlanceModifier.width(8.dp).height(8.dp).cornerRadius(4.dp).background(Color(line.colorArgb))) {}
         Text(
             text = line.name,
             style = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = 13.sp),
             maxLines = 1,
-            modifier = GlanceModifier.defaultWeight().padding(start = 6.dp, end = 6.dp),
+            modifier = GlanceModifier.defaultWeight().padding(start = 8.dp, end = 6.dp),
         )
         Text(
             // 色だけに頼らず、満タンは印(●)でも分かるようにする
@@ -139,6 +139,22 @@ private fun StaminaRow(line: StaminaLine) {
             maxLines = 1,
         )
     }
+}
+
+/** いちばん近い期限。スタミナの行と見分けが付くよう、アプリのチップと同じ淡い地の角丸に載せる。 */
+@Composable
+private fun Deadline(text: String) {
+    Text(
+        text = text,
+        style = TextStyle(color = GlanceTheme.colors.onSecondaryContainer, fontSize = 12.sp, fontWeight = FontWeight.Medium),
+        maxLines = 2,
+        modifier = GlanceModifier
+            .fillMaxWidth()
+            .padding(top = 6.dp)
+            .background(GlanceTheme.colors.secondaryContainer)
+            .cornerRadius(12.dp)
+            .padding(horizontal = 10.dp, vertical = 6.dp),
+    )
 }
 
 @Composable

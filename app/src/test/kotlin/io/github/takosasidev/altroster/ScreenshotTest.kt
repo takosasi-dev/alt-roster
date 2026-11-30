@@ -2,14 +2,27 @@ package io.github.takosasidev.altroster
 
 import android.app.Application
 import android.content.ComponentName
+import android.os.Looper
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.navigation.compose.rememberNavController
+import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
+import com.github.takahirom.roborazzi.captureScreenRoboImage
+import io.github.takosasidev.altroster.ui.common.AccountEditDialog
+import io.github.takosasidev.altroster.ui.common.ConfirmDialog
+import io.github.takosasidev.altroster.ui.common.EventEditDialog
+import io.github.takosasidev.altroster.ui.common.StaminaEditDialog
+import io.github.takosasidev.altroster.ui.common.StaminaQuickDialog
+import io.github.takosasidev.altroster.ui.common.TaskEditDialog
+import io.github.takosasidev.altroster.ui.common.TitleEditDialog
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
@@ -182,6 +195,7 @@ class ScreenshotTest {
         println("SEED titles=${titles.size} gacha=${gacha.size} checkIns=${checkIns.size}")
     }
 
+    @OptIn(ExperimentalRoborazziApi::class)
     @Test
     fun 画面を撮る() {
         val app = ApplicationProvider.getApplicationContext<Application>()
@@ -199,6 +213,56 @@ class ScreenshotTest {
             "settings" to { SettingsScreen(vm, onOpenBackup = {}, onOpenTitle = {}) },
             "backup" to { BackupScreen(vm, onBack = {}) },
             "detail" to { TitleDetailScreen(vm, titleId = 1L, onBack = {}) },
+            // 下のナビを含めた全体(ホームが開いた所)
+            "shell" to { AppShell(vm, rememberNavController()) },
+        )
+        // 編集のダイアログ。詳細の画面の上に重ねて出す(実際に開くのと同じ重なり)
+        val soon = Instant.now()
+        val dialogs = mapOf<String, @Composable () -> Unit>(
+            "dlgTitle" to {
+                TitleEditDialog(
+                    GameTitle(1, "ほうき星クロニクル", "star", 0xFF3F51B5.toInt(), 1, tags = listOf("RPG", "毎日")),
+                    knownTags = listOf("RPG", "毎日", "レース", "放置", "音ゲー"),
+                    onSave = {},
+                    onDismiss = {},
+                )
+            },
+            "dlgAccount" to {
+                AccountEditDialog(
+                    GameAccount(1, 1, "メイン", loginHintMemo = "Google のアカウントでログイン", createdAt = soon),
+                    titleId = 1, now = { soon }, onSave = {}, onDismiss = {},
+                )
+            },
+            "dlgStamina" to {
+                StaminaEditDialog(
+                    StaminaResource(1, 1, "スタミナ", 240, 6, 200, soon.minusSeconds(1800), notifyThresholdPercent = 90),
+                    accountId = 1, now = { soon }, onSave = {}, onDelete = {}, onDismiss = {},
+                )
+            },
+            "dlgQuick" to {
+                StaminaQuickDialog(StaminaResource(1, 1, "スタミナ", 240, 6, 200, soon.minusSeconds(1800)), now = { soon }, onSave = {}, onDismiss = {})
+            },
+            "dlgTask" to {
+                TaskEditDialog(
+                    DailyTask(4, 3, "週替わりカップに出走", ResetType.WEEKLY, "1 04:00", 1),
+                    accountId = 3, onSave = {}, onDelete = {}, onDismiss = {},
+                )
+            },
+            "dlgEvent" to {
+                EventEditDialog(
+                    GameEvent(1, 1, "星降る夜の大型イベント", soon.plusSeconds(20L * 3600)),
+                    titleId = 1, now = { soon }, zone = ZoneId.systemDefault(), onSave = {}, onDelete = {}, onDismiss = {},
+                )
+            },
+            "dlgDelete" to {
+                ConfirmDialog(
+                    title = "アカウント「サブ」を削除しますか",
+                    text = "次の記録も一緒に失われます。この操作は取り消せません。\nスタミナ 1 件、タスク 1 件",
+                    confirmLabel = "削除する",
+                    onConfirm = {},
+                    onDismiss = {},
+                )
+            },
         )
         val longScreens = setOf("home", "stats", "settings", "backup", "detail")
         val indigo = 0xFF3F51B5.toInt()
@@ -215,7 +279,13 @@ class ScreenshotTest {
                 ),
             ) {
                 // key で画面ごとに状態を作り直す(前の画面の remember を持ち越さない)
-                key(name, seedColor) { screens[name]?.invoke() }
+                key(name, seedColor) {
+                    screens[name]?.invoke()
+                    dialogs[name]?.let { dialog ->
+                        TitleDetailScreen(vm, titleId = 1L, onBack = {})
+                        dialog()
+                    }
+                }
             }
         }
         fun settle(file: String) {
@@ -235,11 +305,33 @@ class ScreenshotTest {
             dark = d
             name = n
             shoot("$n-$mode")
+            // 右下の大きなボタンの名前が読み上げの情報に出ていること(M3 は text を外すので、アイコンの説明で渡している)
+            when (n) {
+                "gacha" -> compose.onNode(hasContentDescription("記録する") and hasClickAction()).assertExists()
+                "home" -> compose.onNode(hasContentDescription("タイトルを追加") and hasClickAction()).assertExists()
+            }
             if (n in longScreens) {
                 repeat(3) { compose.onRoot().performTouchInput { swipeUp() } }
                 shoot("$n-$mode-bottom")
             }
         }
+        // ダイアログは別の窓に出るので、窓を全部重ねて撮る。
+        // 入力欄のあるダイアログは開くと最初の欄に入力の位置が入り、点滅が続いて「落ち着いた」状態にならない。
+        // そのため時計を手で進めて撮る
+        compose.mainClock.autoAdvance = false
+        for (n in dialogs.keys) for (d in listOf(false, true)) {
+            dark = d
+            name = n
+            compose.mainClock.advanceTimeBy(2_000)
+            // 窓の描き直しは端末側の時計で回るので、そちらも進めてから撮る(進めないと 1 つ前の画面が写る)
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(500))
+            compose.mainClock.advanceTimeBy(500)
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(500))
+            captureScreenRoboImage("build/outputs/roborazzi/$n-${if (d) "dark" else "light"}.png")
+        }
+        name = ""
+        compose.mainClock.advanceTimeBy(1_000)
+        compose.mainClock.autoAdvance = true
         // ホームのタイトルのカードを開いた所
         for (d in listOf(false, true)) {
             dark = d
